@@ -91,6 +91,8 @@ public enum SettingsKey {
     /// Empty means Ghostty's built-in font.
     public static let fontFamily = "fontFamily"
     public static let fontSize = "fontSize"
+    public static let switchToASCII = "switchToASCII"
+    public static let restoreInputSource = "restoreInputSource"
 }
 
 /// Typed view over UserDefaults. Missing values fall back to the defaults in `Constants`.
@@ -117,12 +119,18 @@ public struct AppSettings {
             SettingsKey.translucentOpacity: Constants.defaultTranslucentOpacity,
             SettingsKey.fontFamily: "",
             SettingsKey.fontSize: Constants.defaultFontSize,
+            SettingsKey.switchToASCII: true,
+            SettingsKey.restoreInputSource: true,
         ])
     }
 
     public var showInDock: Bool { defaults.bool(forKey: SettingsKey.showInDock) }
     public var fade: Bool { defaults.bool(forKey: SettingsKey.fade) }
     public var copyOnSelect: Bool { defaults.bool(forKey: SettingsKey.copyOnSelect) }
+    /// Switch the input source to an ASCII one when the terminal takes the keyboard.
+    public var switchToASCII: Bool { defaults.bool(forKey: SettingsKey.switchToASCII) }
+    /// Put the previous input source back when leaving the terminal. Applies only while switching is on.
+    public var restoreInputSource: Bool { switchToASCII && defaults.bool(forKey: SettingsKey.restoreInputSource) }
 
     public var confirmQuit: Bool {
         get { defaults.bool(forKey: SettingsKey.confirmQuit) }

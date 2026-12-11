@@ -77,6 +77,7 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
     /// Set when show() activates Quaterm: activation finishes later and AppKit then restores the
     /// app's previous key window (Preferences), so the panel takes the key back at that point.
     private var takeKeyOnActivation = false
+    private var inputSource = InputSourceMemory()
     private var becomeActiveObserver: Any?
     private var resignActiveObserver: Any?
     private var resignKeyObserver: Any?
@@ -163,7 +164,10 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.isShown, !self.store.isPinned, !self.suppressAutoHide else { return }
+                guard let self else { return }
+                // A pinned terminal stays on screen, but the user has left it for another app.
+                if !self.suppressAutoHide { self.leaveInputSource() }
+                guard self.isShown, !self.store.isPinned, !self.suppressAutoHide else { return }
                 self.hide()
             }
         }
@@ -178,14 +182,17 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         ) { [weak self] note in
             let resigned = note.object as? NSWindow
             DispatchQueue.main.async {
-                guard let self, self.isShown, !self.store.isPinned, !self.suppressAutoHide, NSApp.keyWindow == nil
-                else { return }
+                guard let self, self.isShown, !self.suppressAutoHide, NSApp.keyWindow == nil else { return }
                 // Closing Preferences may leave no key window; the terminal takes it back instead of hiding.
                 if let resigned, resigned !== self.panel, !resigned.isVisible, NSApp.isActive {
+                    guard !self.store.isPinned else { return }
                     self.panel.makeKey()
                     self.focusSelectedTerminal()
-                } else {
+                } else if !self.store.isPinned {
                     self.hide()
+                } else {
+                    // Pinned, the terminal stays on screen while the user types in the other panel.
+                    self.leaveInputSource()
                 }
             }
         }
@@ -234,6 +241,7 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
     func hide() {
         guard isShown else { return }
         isShown = false
+        leaveInputSource()
         let screenFrame = (panel.screen ?? NSScreen.screens.first)?.frame ?? panel.frame
         let hidden = WindowGeometry.hiddenFrame(shown: panel.frame, screen: screenFrame, edge: settings.slideEdge)
         panel.level = Self.slidingLevel
@@ -265,13 +273,28 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Marks a panel that Quaterm raises above normal windows, so alerts lower it like Preferences.
+    static let raisedPanelIdentifier = NSUserInterfaceItemIdentifier("dev.quaterm.raisedPanel")
+
+    // MARK: Input source
+
+    /// The terminal took the keyboard: a hotkey showed it, the user clicked it, or came back to it.
+    func windowDidBecomeKey(_ notification: Notification) {
+        guard settings.switchToASCII, let current = InputSource.currentID, let ascii = InputSource.asciiID else { return }
+        if inputSource.enter(current: current, ascii: ascii) { InputSource.select(id: ascii) }
+    }
+
+    func leaveInputSource() {
+        guard let current = InputSource.currentID, let previous = inputSource.leave(current: current),
+            settings.restoreInputSource
+        else { return }
+        InputSource.select(id: previous)
+    }
+
     /// Runs a modal step (an alert) without the panel hiding when it loses key status,
     /// then gives the keyboard back to the panel if it is still shown.
     /// The app is activated so the alert gets the keyboard (the panel never activates it),
     /// and Quaterm's raised windows (the panel, Preferences) drop to the normal level so none covers the alert.
-    /// Marks a panel that Quaterm raises above normal windows, so alerts lower it like Preferences.
-    static let raisedPanelIdentifier = NSUserInterfaceItemIdentifier("dev.quaterm.raisedPanel")
-
     func withAutoHideSuppressed<T>(_ body: () -> T) -> T {
         suppressAutoHide = true
         // canBecomeMain leaves out the menu bar icon's window, which must keep its level.
@@ -301,6 +324,8 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
             } else {
                 restorePreviousApp()
             }
+            // Last, so a makeKey above (which switches to ASCII) cannot undo it.
+            if !NSApp.isActive { leaveInputSource() }
         }
         return body()
     }

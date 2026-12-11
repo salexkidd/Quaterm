@@ -303,3 +303,64 @@ import Testing
         #expect(GhosttyUserConfig.filePath("", directory: dir) == nil)
     }
 }
+
+@Suite struct InputSourceMemoryTests {
+    let kana = "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese"
+    let abc = "com.apple.keylayout.ABC"
+
+    @Test func switchesAndPutsBackThePreviousSource() {
+        var memory = InputSourceMemory()
+        let switched = memory.enter(current: kana, ascii: abc)
+        #expect(switched)
+        let restored = memory.leave(current: abc)
+        #expect(restored == kana)
+    }
+
+    @Test func doesNothingWhenAlreadyASCII() {
+        var memory = InputSourceMemory()
+        let switched = memory.enter(current: abc, ascii: abc)
+        #expect(!switched)
+        let restored = memory.leave(current: abc)
+        #expect(restored == nil)
+    }
+
+    @Test func keepsTheUsersChoiceMadeInTheTerminal() {
+        var memory = InputSourceMemory()
+        _ = memory.enter(current: kana, ascii: abc)
+        let restored = memory.leave(current: kana)
+        #expect(restored == nil)
+    }
+
+    @Test func reEntryKeepsTheFirstSavedSource() {
+        var memory = InputSourceMemory()
+        _ = memory.enter(current: kana, ascii: abc)
+        // Back from Preferences: the source is ASCII now, but the one to put back is still kana.
+        let switched = memory.enter(current: abc, ascii: abc)
+        #expect(!switched)
+        let restored = memory.leave(current: abc)
+        #expect(restored == kana)
+    }
+
+    @Test func forgetsAfterLeaving() {
+        var memory = InputSourceMemory()
+        _ = memory.enter(current: kana, ascii: abc)
+        _ = memory.leave(current: abc)
+        #expect(memory == InputSourceMemory())
+        let restored = memory.leave(current: abc)
+        #expect(restored == nil)
+    }
+}
+
+@Suite struct InputSourceSettingsTests {
+    @Test func bothOnByDefaultAndRestoreFollowsSwitch() throws {
+        let suite = "QuatermCoreTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults)
+
+        #expect(settings.switchToASCII)
+        #expect(settings.restoreInputSource)
+        defaults.set(false, forKey: SettingsKey.switchToASCII)
+        #expect(!settings.restoreInputSource)
+    }
+}

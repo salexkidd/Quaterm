@@ -209,11 +209,24 @@ private struct FontPane: View {
 private struct TerminalPane: View {
     @AppStorage(SettingsKey.scrollbackLines) private var scrollbackLines = Constants.defaultScrollbackLines
     @AppStorage(SettingsKey.copyOnSelect) private var copyOnSelect = false
+    @AppStorage(SettingsKey.switchToASCII) private var switchToASCII = true
+    @AppStorage(SettingsKey.restoreInputSource) private var restoreInputSource = true
 
     var body: some View {
         Section {
             TextField("スクロールバックの保持行数", value: $scrollbackLines, format: .number)
             Toggle("選択しただけでコピーする", isOn: $copyOnSelect)
+        }
+        Section {
+            Toggle("ターミナルを触ったら英数に切り替える", isOn: $switchToASCII)
+            Toggle("隠したら元の入力ソースに戻す", isOn: $restoreInputSource)
+                .disabled(!switchToASCII)
+        } header: {
+            Text("入力ソース")
+        } footer: {
+            Text("切り替えたあとに日本語へ戻せば、そのまま日本語で入力できます。ターミナルの中で入力ソースを変えたときは、元に戻しません。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 }

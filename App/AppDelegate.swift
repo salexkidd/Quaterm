@@ -53,6 +53,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateNow
     }
 
+    func applicationWillTerminate(_: Notification) {
+        // Quitting from the terminal must not leave the next app on the ASCII source.
+        terminal.leaveInputSource()
+    }
+
     // MARK: AppSettings
 
     private var lastShowInDock: Bool?
