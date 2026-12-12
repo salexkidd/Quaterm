@@ -1,3 +1,5 @@
+import Foundation
+
 /// Decides whether a finished command is worth a notification, and what it says.
 public enum CommandNotification {
     public static func shouldNotify(
@@ -14,6 +16,11 @@ public enum CommandNotification {
         // An unknown exit code is not reported as a failure.
         case .failureOnly: return exitCode.map { $0 != 0 } ?? false
         }
+    }
+
+    /// The app's own page in System Settings > Notifications.
+    public static func systemSettingsURL(bundleID: String) -> URL? {
+        URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(bundleID)")
     }
 
     public static func body(exitCode: Int?, durationNanos: UInt64) -> String {

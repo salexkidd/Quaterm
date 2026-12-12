@@ -384,3 +384,11 @@ import Testing
         #expect(settings.fade)
     }
 }
+
+@Suite struct NotificationSettingsURLTests {
+    @Test func pointsAtTheAppsOwnPage() {
+        #expect(
+            CommandNotification.systemSettingsURL(bundleID: "dev.quaterm.Quaterm")?.absoluteString
+                == "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=dev.quaterm.Quaterm")
+    }
+}

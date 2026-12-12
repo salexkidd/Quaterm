@@ -246,8 +246,16 @@ private struct NotificationsPane: View {
                 Text("常に").tag(NotifyResult.always)
                 Text("失敗時のみ").tag(NotifyResult.failureOnly)
             }
+            LabeledContent("macOS の通知の許可") {
+                Button("システム設定を開く…") {
+                    guard let id = Bundle.main.bundleIdentifier,
+                        let url = CommandNotification.systemSettingsURL(bundleID: id)
+                    else { return }
+                    NSWorkspace.shared.open(url)
+                }
+            }
         } footer: {
-            Text("ターミナルが隠れている間に終わったコマンドだけを通知します。")
+            Text("ターミナルが隠れている間に終わったコマンドだけを通知します。通知が出ないときは、システム設定で Quaterm の通知が許可されているか確かめてください。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
