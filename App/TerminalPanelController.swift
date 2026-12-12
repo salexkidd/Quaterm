@@ -6,12 +6,6 @@ import KeyboardShortcuts
 import QuatermCore
 import SwiftUI
 
-/// Borderless panel that can take keyboard focus.
-private final class TerminalPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { true }
-}
-
 /// Content view that repaints its background when light / dark mode changes.
 private final class ContentView: NSView {
     var onAppearanceChange: () -> Void = {}
