@@ -74,6 +74,7 @@ public enum SettingsKey {
     public static let scrollbackLines = "scrollbackLines"
     public static let slideEdge = "slideEdge"
     public static let tabBarPosition = "tabBarPosition"
+    public static let animate = "animate"
     public static let animationDuration = "animationDuration"
     public static let fade = "fade"
     public static let copyOnSelect = "copyOnSelect"
@@ -106,6 +107,7 @@ public struct AppSettings {
             SettingsKey.scrollbackLines: Constants.defaultScrollbackLines,
             SettingsKey.slideEdge: SlideEdge.top.rawValue,
             SettingsKey.tabBarPosition: TabBarPosition.top.rawValue,
+            SettingsKey.animate: true,
             SettingsKey.animationDuration: Constants.defaultAnimationDuration,
             SettingsKey.fade: false,
             SettingsKey.copyOnSelect: false,
@@ -125,7 +127,10 @@ public struct AppSettings {
     }
 
     public var showInDock: Bool { defaults.bool(forKey: SettingsKey.showInDock) }
-    public var fade: Bool { defaults.bool(forKey: SettingsKey.fade) }
+    /// Off shows and hides the window at once: no slide and no fade.
+    public var animate: Bool { defaults.bool(forKey: SettingsKey.animate) }
+    /// Applies only while the animation is on.
+    public var fade: Bool { animate && defaults.bool(forKey: SettingsKey.fade) }
     public var copyOnSelect: Bool { defaults.bool(forKey: SettingsKey.copyOnSelect) }
     /// Switch the input source to an ASCII one when the terminal takes the keyboard.
     public var switchToASCII: Bool { defaults.bool(forKey: SettingsKey.switchToASCII) }
@@ -159,8 +164,9 @@ public struct AppSettings {
         clamp(defaults.integer(forKey: SettingsKey.scrollbackLines), Constants.scrollbackLinesRange)
     }
 
+    /// Seconds; 0 while the animation is off.
     public var animationDuration: Double {
-        clamp(defaults.double(forKey: SettingsKey.animationDuration), Constants.animationDurationRange)
+        animate ? clamp(defaults.double(forKey: SettingsKey.animationDuration), Constants.animationDurationRange) : 0
     }
 
     public var notifyMinSeconds: Int {

@@ -97,6 +97,7 @@ private struct WindowPane: View {
     @AppStorage(SettingsKey.slideEdge) private var slideEdge = SlideEdge.top
     @AppStorage(SettingsKey.tabBarPosition) private var tabBarPosition = TabBarPosition.top
     @AppStorage(SettingsKey.heightRatio) private var heightRatio = Constants.defaultHeightRatio
+    @AppStorage(SettingsKey.animate) private var animate = true
     @AppStorage(SettingsKey.animationDuration) private var animationDuration = Constants.defaultAnimationDuration
     @AppStorage(SettingsKey.fade) private var fade = false
     @AppStorage(SettingsKey.translucent) private var translucent = false
@@ -118,10 +119,13 @@ private struct WindowPane: View {
             }
         }
         Section("アニメーション") {
+            Toggle("アニメーションを使う", isOn: $animate)
             LabeledContent("速さ: \(String(format: "%.2f", animationDuration)) 秒") {
                 Slider(value: $animationDuration, in: Constants.animationDurationRange, step: 0.05)
             }
+            .disabled(!animate)
             Toggle("フェードを入れる", isOn: $fade)
+                .disabled(!animate)
         }
         Section("背景") {
             Toggle("半透明にする", isOn: $translucent)

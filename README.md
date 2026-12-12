@@ -18,7 +18,7 @@ Quaterm aims to replace iTerm2's hotkey window with something small and fast. Te
 ## Features
 
 - **Global hotkey** to show / hide the terminal from any app, any Space, even over full-screen apps (default: <kbd>Control</kbd>+<kbd>`</kbd>)
-- **Slide from the top or bottom**, with adjustable animation speed and optional fade
+- **Slide from the top or bottom**, with adjustable animation speed and optional fade, or no animation at all
 - **Full display width**; height is a percentage of the screen (20–100%, default 40%). Grow / shrink keys change it in 5% steps and the size is remembered
 - **Tabs** at the top, the bottom, or the same side the window slides from, with <kbd>⌘</kbd><kbd>T</kbd> / <kbd>⌘</kbd><kbd>W</kbd>, <kbd>⌘</kbd><kbd>→</kbd> / <kbd>⌘</kbd><kbd>←</kbd> to switch, and a close button on hover
 - **Pin**: keep the terminal on top even when you click another window. Unpinned, it hides as soon as you switch to another app (Quaterm's own Preferences window does not count)

@@ -364,3 +364,23 @@ import Testing
         #expect(!settings.restoreInputSource)
     }
 }
+
+@Suite struct AnimationSettingsTests {
+    @Test func offMeansNoSlideAndNoFadeAndKeepsTheChosenValues() throws {
+        let suite = "QuatermCoreTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: defaults)
+        #expect(settings.animate)
+
+        defaults.set(0.5, forKey: SettingsKey.animationDuration)
+        defaults.set(true, forKey: SettingsKey.fade)
+        defaults.set(false, forKey: SettingsKey.animate)
+        #expect(settings.animationDuration == 0)
+        #expect(!settings.fade)
+
+        defaults.set(true, forKey: SettingsKey.animate)
+        #expect(settings.animationDuration == 0.5)
+        #expect(settings.fade)
+    }
+}
