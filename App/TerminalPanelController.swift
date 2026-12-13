@@ -55,6 +55,8 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
     private let panel: TerminalPanel
     private let container = NSView()
     private let tabBar: NSHostingView<TabBar>
+    /// Black beside the camera housing in full screen, as macOS does; otherwise zero height.
+    private let notchStrip = NSView()
     private let store: TabStore
     private let ghostty: TerminalController
     private var tabs: [UUID: TerminalTab] = [:]
@@ -72,6 +74,8 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
     /// app's previous key window (Preferences), so the panel takes the key back at that point.
     private var takeKeyOnActivation = false
     private var inputSource = InputSourceMemory()
+    /// Kept while hidden, so the terminal comes back the way it was left; not saved across launches.
+    private var isFullScreen = false
     private var becomeActiveObserver: Any?
     private var resignActiveObserver: Any?
     private var resignKeyObserver: Any?
@@ -113,6 +117,9 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         container.autoresizingMask = [.width, .height]
         content.addSubview(container)
         content.addSubview(tabBar)
+        notchStrip.wantsLayer = true
+        notchStrip.layer?.backgroundColor = .black
+        content.addSubview(notchStrip)
         panel.contentView = content
         applyTranslucency()
         layoutContent(size: .zero)
@@ -142,7 +149,9 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.takeKeyOnActivation else { return }
+                guard let self else { return }
+                self.updateFullScreenLevel()
+                guard self.takeKeyOnActivation else { return }
                 self.takeKeyOnActivation = false
                 guard self.isShown else { return }
                 self.panel.makeKey()
@@ -161,6 +170,7 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
                 guard let self else { return }
                 // A pinned terminal stays on screen, but the user has left it for another app.
                 if !self.suppressAutoHide { self.leaveInputSource() }
+                self.updateFullScreenLevel()
                 guard self.isShown, !self.store.isPinned, !self.suppressAutoHide else { return }
                 self.hide()
             }
@@ -218,7 +228,8 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         }
         // Slide under the menu bar, then rise to the shared level once in place.
         panel.level = Self.slidingLevel
-        layoutContent(size: shown.size)
+        layoutContent(size: shown.size, topInset: topInset(on: screen))
+        updatePresentation()
         // Quaterm becomes the active app so the menu bar is its own; hide() hands focus back.
         takeKeyOnActivation = !NSApp.isActive
         NSApp.activate()
@@ -228,13 +239,14 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         animate(to: shown, alpha: 1) { [weak self] in
             // During an alert the level stays lowered; the alert's cleanup raises it.
             guard let self, isShown, !suppressAutoHide else { return }
-            panel.level = Self.shownLevel
+            panel.level = restingLevel
         }
     }
 
     func hide() {
         guard isShown else { return }
         isShown = false
+        updatePresentation()
         leaveInputSource()
         let screenFrame = (panel.screen ?? NSScreen.screens.first)?.frame ?? panel.frame
         let hidden = WindowGeometry.hiddenFrame(shown: panel.frame, screen: screenFrame, edge: settings.slideEdge)
@@ -306,7 +318,7 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
             for (window, level) in savedLevels where window !== panel { window.level = level }
             // The panel's level depends on where it is now, not on what it was when the alert opened
             // (a slide may have finished meanwhile).
-            panel.level = isShown ? Self.shownLevel : Self.slidingLevel
+            panel.level = isShown ? restingLevel : Self.slidingLevel
             // The user may have switched apps while the alert was open; that deactivation was ignored.
             if isShown, !store.isPinned, !NSApp.isActive {
                 hide()
@@ -331,8 +343,9 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         applyTranslucency()
         guard isShown, let screen = panel.screen ?? resolveScreen() else { return }
         let frame = shownFrame(on: screen)
-        layoutContent(size: frame.size)
+        layoutContent(size: frame.size, topInset: topInset(on: screen))
         panel.setFrame(frame, display: true)
+        updateFullScreenLevel()
     }
 
     /// Ghostty draws the translucent background; the window itself must be see-through for it to show.
@@ -348,6 +361,42 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
     private static let shownLevel = NSWindow.Level.statusBar
     /// Below the menu bar, so the slide passes under it instead of covering it.
     private static let slidingLevel = NSWindow.Level.floating
+
+    /// Level once in place. In full screen the menu bar is hidden and comes back over the terminal
+    /// when the mouse touches the top edge, so the panel stays below it. While another app is
+    /// active the menu bar is not hidden, and the panel (pinned) goes above it to stay uncovered.
+    /// The same without a Dock icon: macOS documents that such an app cannot hide the menu bar.
+    private var restingLevel: NSWindow.Level {
+        isFullScreen && NSApp.isActive && settings.showInDock ? Self.slidingLevel : Self.shownLevel
+    }
+
+    /// Follows Quaterm becoming active or inactive, and the Dock icon setting. Not during an alert, which lowers the panel.
+    private func updateFullScreenLevel() {
+        guard isFullScreen, isShown, !suppressAutoHide else { return }
+        panel.level = restingLevel
+    }
+
+    /// Hides the menu bar and the Dock while the full-screen terminal is shown. macOS applies
+    /// this only while Quaterm is the active app.
+    private func updatePresentation() {
+        NSApp.presentationOptions = isFullScreen && isShown ? [.autoHideMenuBar, .autoHideDock] : []
+    }
+
+    /// Covers the display at once. The native full screen is not used: it always animates, and it
+    /// moves the window to a Space of its own.
+    private func toggleFullScreen() {
+        guard isShown, let screen = panel.screen ?? resolveScreen() else { return }
+        isFullScreen.toggle()
+        updatePresentation()
+        let frame = shownFrame(on: screen)
+        layoutContent(size: frame.size, topInset: topInset(on: screen))
+        // Through the animator, so it replaces a slide still running.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            panel.animator().setFrame(frame, display: true)
+        }
+        panel.level = restingLevel
+    }
 
     /// The user config and alert last reported, so each alert shows once per edit.
     private var reported: (user: GhosttyUserConfig.Loaded, title: String)?
@@ -512,6 +561,7 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         guard let action = LocalAction.matching(event) else { return false }
         switch action {
         case .togglePin: togglePin()
+        case .toggleFullScreen: toggleFullScreen()
         case .newTab: newTab()
         case .closeTab: store.selectedID.map(closeTabAsked)
         case .nextTab: cycleTab(by: 1)
@@ -530,6 +580,8 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
     }
 
     private func resize(steps: Int) {
+        // The height does not show in full screen, so do not change it unseen.
+        guard !isFullScreen else { return }
         let steps = WindowGeometry.resizeSteps(steps, edge: settings.slideEdge)
         settings.heightRatio = WindowGeometry.resizedRatio(settings.heightRatio, steps: steps)
         // The UserDefaults change notification re-lays out the panel through applySettings().
@@ -631,11 +683,17 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
 
     // MARK: Layout & displays
 
-    private func layoutContent(size: NSSize) {
+    /// The camera housing at the top of a MacBook display, which full screen must keep clear of.
+    private func topInset(on screen: NSScreen) -> CGFloat {
+        isFullScreen ? screen.safeAreaInsets.top : 0
+    }
+
+    private func layoutContent(size: NSSize, topInset: CGFloat = 0) {
         guard let content = panel.contentView else { return }
         content.frame = NSRect(origin: .zero, size: size)
         let barHeight = Constants.tabBarHeight
-        let terminalHeight = max(0, size.height - barHeight)
+        let terminalHeight = max(0, size.height - topInset - barHeight)
+        notchStrip.frame = NSRect(x: 0, y: size.height - topInset, width: size.width, height: topInset)
         // Content coordinates start at the bottom, so a bottom tab bar sits at y = 0.
         switch settings.tabBarEdge {
         case .top:
@@ -652,7 +710,8 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
             screen: screen.frame,
             visible: screen.visibleFrame,
             edge: settings.slideEdge,
-            heightRatio: settings.heightRatio
+            heightRatio: settings.heightRatio,
+            fullScreen: isFullScreen
         )
     }
 

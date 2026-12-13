@@ -3,8 +3,12 @@ import CoreGraphics
 /// Window frames for the slide animation, in screen coordinates (origin bottom-left).
 public enum WindowGeometry {
     /// Frame when fully shown: full display width, `heightRatio` of the usable height,
-    /// docked under the menu bar (top) or above the Dock (bottom).
-    public static func shownFrame(screen: CGRect, visible: CGRect, edge: SlideEdge, heightRatio: Double) -> CGRect {
+    /// docked under the menu bar (top) or above the Dock (bottom). Full screen covers the whole
+    /// display, menu bar and Dock included.
+    public static func shownFrame(
+        screen: CGRect, visible: CGRect, edge: SlideEdge, heightRatio: Double, fullScreen: Bool = false
+    ) -> CGRect {
+        if fullScreen { return screen }
         let height = (visible.height * clamp(heightRatio, Constants.heightRatioRange)).rounded()
         let y =
             switch edge {

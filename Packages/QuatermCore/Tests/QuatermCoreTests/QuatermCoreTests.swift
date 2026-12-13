@@ -8,6 +8,12 @@ import Testing
     // Menu bar 40pt on top, Dock 60pt at the bottom.
     let visible = CGRect(x: 0, y: 60, width: 2000, height: 900)
 
+    @Test(arguments: [SlideEdge.top, .bottom])
+    func fullScreenCoversMenuBarAndDock(edge: SlideEdge) {
+        let frame = WindowGeometry.shownFrame(screen: screen, visible: visible, edge: edge, heightRatio: 0.4, fullScreen: true)
+        #expect(frame == screen)
+    }
+
     @Test func topEdgeSitsUnderMenuBarAtFullWidth() {
         let frame = WindowGeometry.shownFrame(screen: screen, visible: visible, edge: .top, heightRatio: 0.4)
         #expect(frame == CGRect(x: 0, y: 600, width: 2000, height: 360))

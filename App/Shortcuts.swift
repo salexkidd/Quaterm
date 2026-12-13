@@ -7,6 +7,7 @@ extension KeyboardShortcuts.Name {
 
     // Matched only while the terminal panel is key, so other apps keep these keys.
     nonisolated(unsafe) static let togglePin = Self("togglePin", default: .init(.p, modifiers: [.command, .shift]))
+    nonisolated(unsafe) static let toggleFullScreen = Self("toggleFullScreen", default: .init(.return, modifiers: [.command]))
     nonisolated(unsafe) static let newTab = Self("newTab", default: .init(.t, modifiers: [.command]))
     nonisolated(unsafe) static let closeTab = Self("closeTab", default: .init(.w, modifiers: [.command]))
     nonisolated(unsafe) static let nextTab = Self("nextTab", default: .init(.rightArrow, modifiers: [.command]))
@@ -26,12 +27,13 @@ extension KeyboardShortcuts.Shortcut {
 
 /// Panel-local actions, in the order the matcher checks them.
 enum LocalAction: CaseIterable {
-    case togglePin, newTab, closeTab, nextTab, previousTab, growWindow, shrinkWindow
+    case togglePin, toggleFullScreen, newTab, closeTab, nextTab, previousTab, growWindow, shrinkWindow
     case increaseFontSize, decreaseFontSize, toggleTranslucent
 
     var name: KeyboardShortcuts.Name {
         switch self {
         case .togglePin: .togglePin
+        case .toggleFullScreen: .toggleFullScreen
         case .newTab: .newTab
         case .closeTab: .closeTab
         case .nextTab: .nextTab

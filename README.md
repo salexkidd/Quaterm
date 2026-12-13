@@ -20,6 +20,7 @@ Quaterm aims to replace iTerm2's hotkey window with something small and fast. Te
 - **Global hotkey** to show / hide the terminal from any app, any Space, even over full-screen apps (default: <kbd>Control</kbd>+<kbd>`</kbd>)
 - **Slide from the top or bottom**, with adjustable animation speed and optional fade, or no animation at all
 - **Full display width**; height is a percentage of the screen (20–100%, default 40%). Grow / shrink keys change it in 5% steps and the size is remembered
+- **Full screen** with <kbd>⌘</kbd><kbd>↩</kbd>: covers the display at once, with no animation and no separate Space
 - **Tabs** at the top, the bottom, or the same side the window slides from, with <kbd>⌘</kbd><kbd>T</kbd> / <kbd>⌘</kbd><kbd>W</kbd>, <kbd>⌘</kbd><kbd>→</kbd> / <kbd>⌘</kbd><kbd>←</kbd> to switch, and a close button on hover
 - **Pin**: keep the terminal on top even when you click another window. Unpinned, it hides as soon as you switch to another app (Quaterm's own Preferences window does not count)
 - **Command-finished notifications**: when the terminal is hidden and a command that ran for at least N seconds (default 10) finishes, you get a notification with its exit code and duration. Choose "always" or "failures only"
@@ -38,6 +39,7 @@ Every key below can be changed in Preferences.
 |---|---|---|
 | Show / hide | <kbd>Control</kbd>+<kbd>`</kbd> | Everywhere |
 | Pin / unpin | <kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd> | When the terminal is in front |
+| Toggle full screen | <kbd>⌘</kbd><kbd>↩</kbd> | When the terminal is in front |
 | New tab | <kbd>⌘</kbd><kbd>T</kbd> | When the terminal is in front |
 | Close tab | <kbd>⌘</kbd><kbd>W</kbd> | When the terminal is in front |
 | Next / previous tab | <kbd>⌘</kbd><kbd>→</kbd> / <kbd>⌘</kbd><kbd>←</kbd> | When the terminal is in front |

@@ -76,6 +76,7 @@ private struct ShortcutsPane: View {
         }
         Section {
             KeyboardShortcuts.Recorder("ピン留めの切り替え", name: .togglePin)
+            KeyboardShortcuts.Recorder("フルスクリーンの切り替え", name: .toggleFullScreen)
             KeyboardShortcuts.Recorder("新しいタブ", name: .newTab)
             KeyboardShortcuts.Recorder("タブを閉じる", name: .closeTab)
             KeyboardShortcuts.Recorder("次のタブ", name: .nextTab)
