@@ -18,12 +18,13 @@ public enum WindowGeometry {
         return CGRect(x: screen.minX, y: y, width: screen.width, height: height)
     }
 
-    /// How far the content moves to leave the window through `edge`: its full height, up for the
-    /// top edge and down for the bottom one. The window clips it, so it vanishes at the window's edge.
-    public static func slideOffset(height: CGFloat, edge: SlideEdge) -> CGFloat {
-        switch edge {
-        case .top: height
-        case .bottom: -height
+    /// Where the content sits while hidden: for a slide, its full height past `edge` (up for the
+    /// top edge, down for the bottom one), where the window clips it away; in place when it only appears.
+    public static func hiddenOffset(height: CGFloat, edge: SlideEdge, style: AnimationStyle) -> CGFloat {
+        switch (style, edge) {
+        case (.appear, _): 0
+        case (.slide, .top): height
+        case (.slide, .bottom): -height
         }
     }
 

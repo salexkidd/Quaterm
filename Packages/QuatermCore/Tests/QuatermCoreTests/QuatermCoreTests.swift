@@ -24,10 +24,13 @@ import Testing
         #expect(frame == CGRect(x: 0, y: 60, width: 2000, height: 450))
     }
 
-    @Test func slideOffsetLeavesThroughTheSlideEdge() {
+    @Test func hiddenOffsetLeavesThroughTheSlideEdge() {
         // Up and out through the top, down and out through the bottom, by the full height.
-        #expect(WindowGeometry.slideOffset(height: 360, edge: .top) == 360)
-        #expect(WindowGeometry.slideOffset(height: 360, edge: .bottom) == -360)
+        #expect(WindowGeometry.hiddenOffset(height: 360, edge: .top, style: .slide) == 360)
+        #expect(WindowGeometry.hiddenOffset(height: 360, edge: .bottom, style: .slide) == -360)
+        // Appearing does not move.
+        #expect(WindowGeometry.hiddenOffset(height: 360, edge: .top, style: .appear) == 0)
+        #expect(WindowGeometry.hiddenOffset(height: 360, edge: .bottom, style: .appear) == 0)
     }
 
     @Test func resizeStepsAndClamps() {
@@ -376,6 +379,9 @@ import Testing
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = AppSettings(defaults: defaults)
         #expect(settings.animate)
+        #expect(settings.animationStyle == .slide)
+        defaults.set(AnimationStyle.appear.rawValue, forKey: SettingsKey.animationStyle)
+        #expect(settings.animationStyle == .appear)
 
         defaults.set(0.5, forKey: SettingsKey.animationDuration)
         defaults.set(true, forKey: SettingsKey.fade)

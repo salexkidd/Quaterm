@@ -230,7 +230,7 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         panel.setFrame(shown, display: wasVisible)
         if !wasVisible {
             // Start out of the window, past the slide edge; a hide still running is turned around instead.
-            setSlide(offset: WindowGeometry.slideOffset(height: shown.height, edge: settings.slideEdge), alpha: settings.fade ? 0 : 1)
+            setSlide(offset: hiddenOffset(height: shown.height), alpha: settings.fade ? 0 : 1)
         }
         // Computed from the content, so it would show where the content has not arrived yet.
         panel.hasShadow = false
@@ -261,7 +261,7 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         leaveInputSource()
         panel.level = Self.slidingLevel
         panel.hasShadow = false
-        let hidden = WindowGeometry.slideOffset(height: panel.frame.height, edge: settings.slideEdge)
+        let hidden = hiddenOffset(height: panel.frame.height)
         slide(to: hidden, alpha: settings.fade ? 0 : 1) { [weak self] in
             guard let self, !isShown else { return }
             // Hand the keyboard back only if the user was in the terminal, not in Preferences.
@@ -301,7 +301,8 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         setSlide(offset: offset, alpha: alpha)
         let generation = slideGeneration
         let duration = settings.animationDuration
-        guard duration > 0 else {
+        // Nothing to animate (appearing in place without a fade): done at once, not after the duration.
+        guard duration > 0, fromOffset != offset || fromAlpha != Float(alpha) else {
             completion?()
             return
         }
@@ -325,6 +326,10 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         layer.add(move, forKey: "slide")
         layer.add(fade, forKey: "fade")
         CATransaction.commit()
+    }
+
+    private func hiddenOffset(height: CGFloat) -> CGFloat {
+        WindowGeometry.hiddenOffset(height: height, edge: settings.slideEdge, style: settings.animationStyle)
     }
 
     /// Puts the content at `offset` and `alpha` at once, ending any slide.

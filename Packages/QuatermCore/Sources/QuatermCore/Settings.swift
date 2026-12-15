@@ -30,6 +30,14 @@ public enum Constants {
     public static let translucentOpacityRange = 0.2...0.95
 }
 
+/// How the window comes in and goes out. The fade setting adds a fade to either.
+public enum AnimationStyle: String, CaseIterable, Sendable {
+    /// Appears in place, without moving.
+    case appear
+    /// Slides in from the slide edge.
+    case slide
+}
+
 public enum SlideEdge: String, CaseIterable, Sendable {
     case top
     case bottom
@@ -75,6 +83,7 @@ public enum SettingsKey {
     public static let slideEdge = "slideEdge"
     public static let tabBarPosition = "tabBarPosition"
     public static let animate = "animate"
+    public static let animationStyle = "animationStyle"
     public static let animationDuration = "animationDuration"
     public static let fade = "fade"
     public static let copyOnSelect = "copyOnSelect"
@@ -108,6 +117,7 @@ public struct AppSettings {
             SettingsKey.slideEdge: SlideEdge.top.rawValue,
             SettingsKey.tabBarPosition: TabBarPosition.top.rawValue,
             SettingsKey.animate: true,
+            SettingsKey.animationStyle: AnimationStyle.slide.rawValue,
             SettingsKey.animationDuration: Constants.defaultAnimationDuration,
             SettingsKey.fade: false,
             SettingsKey.copyOnSelect: false,
@@ -179,6 +189,7 @@ public struct AppSettings {
     }
 
     public var slideEdge: SlideEdge { value(SettingsKey.slideEdge) ?? .top }
+    public var animationStyle: AnimationStyle { value(SettingsKey.animationStyle) ?? .slide }
     public var tabBarPosition: TabBarPosition { value(SettingsKey.tabBarPosition) ?? .top }
     /// The window side the tab bar is drawn on, after resolving "follow the slide edge".
     public var tabBarEdge: SlideEdge { tabBarPosition.edge(slidingFrom: slideEdge) }
