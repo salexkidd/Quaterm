@@ -24,12 +24,10 @@ import Testing
         #expect(frame == CGRect(x: 0, y: 60, width: 2000, height: 450))
     }
 
-    @Test func hiddenFrameStartsPastThePhysicalScreenEdge() {
-        let shown = CGRect(x: 0, y: 600, width: 2000, height: 360)
-        // Top: fully above the screen, not just above the menu bar.
-        #expect(WindowGeometry.hiddenFrame(shown: shown, screen: screen, edge: .top).minY == 1000)
-        // Bottom: fully below the screen, not just below the Dock.
-        #expect(WindowGeometry.hiddenFrame(shown: shown, screen: screen, edge: .bottom).maxY == 0)
+    @Test func slideOffsetLeavesThroughTheSlideEdge() {
+        // Up and out through the top, down and out through the bottom, by the full height.
+        #expect(WindowGeometry.slideOffset(height: 360, edge: .top) == 360)
+        #expect(WindowGeometry.slideOffset(height: 360, edge: .bottom) == -360)
     }
 
     @Test func resizeStepsAndClamps() {

@@ -18,16 +18,13 @@ public enum WindowGeometry {
         return CGRect(x: screen.minX, y: y, width: screen.width, height: height)
     }
 
-    /// Frame the window slides from / to: just past the physical screen edge, so no part of it
-    /// shows through the menu bar or the Dock while it moves.
-    public static func hiddenFrame(shown: CGRect, screen: CGRect, edge: SlideEdge) -> CGRect {
-        var frame = shown
-        frame.origin.y =
-            switch edge {
-            case .top: screen.maxY
-            case .bottom: screen.minY - shown.height
-            }
-        return frame
+    /// How far the content moves to leave the window through `edge`: its full height, up for the
+    /// top edge and down for the bottom one. The window clips it, so it vanishes at the window's edge.
+    public static func slideOffset(height: CGFloat, edge: SlideEdge) -> CGFloat {
+        switch edge {
+        case .top: height
+        case .bottom: -height
+        }
     }
 
     /// Steps the grow (+1) and shrink (-1) keys apply for `edge`. Sliding from the bottom swaps them,

@@ -54,6 +54,10 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
     private let notifier: Notifier
     private let panel: TerminalPanel
     private let container = NSView()
+    /// The window's content view. Its sublayer transform carries the slide: the window stays put
+    /// and clips, so the movement runs in Core Animation instead of moving the window step by step.
+    private let slideHost = NSView()
+    private let content = ContentView()
     private let tabBar: NSHostingView<TabBar>
     /// Black beside the camera housing in full screen, as macOS does; otherwise zero height.
     private let notchStrip = NSView()
@@ -106,12 +110,13 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         // One level whether pinned or not, shared with Preferences: whichever window was brought
         // forward last is on top. Pinning only decides whether a click elsewhere hides the panel.
         panel.level = Self.shownLevel
-        // The window itself stays clear: the content view paints the background and carries the
-        // fade, which animates reliably where the window's own alpha does not.
+        // The window itself stays clear: the content view paints the background, and the slide host
+        // carries the slide and the fade, which animate reliably where the window's own alpha does not.
         panel.isOpaque = false
         panel.backgroundColor = .clear
 
-        let content = ContentView()
+        slideHost.wantsLayer = true
+        slideHost.addSubview(content)
         content.wantsLayer = true
         tabBar.autoresizingMask = [.width, .minYMargin]
         container.autoresizingMask = [.width, .height]
@@ -120,7 +125,7 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         notchStrip.wantsLayer = true
         notchStrip.layer?.backgroundColor = .black
         content.addSubview(notchStrip)
-        panel.contentView = content
+        panel.contentView = slideHost
         applyTranslucency()
         layoutContent(size: .zero)
         applyTerminalConfiguration()
@@ -221,11 +226,14 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         if tabs.isEmpty { newTab() }
 
         let shown = shownFrame(on: screen)
-        let fade = settings.fade
-        if !panel.isVisible {
-            panel.setFrame(WindowGeometry.hiddenFrame(shown: shown, screen: screen.frame, edge: settings.slideEdge), display: false)
-            panel.contentView?.alphaValue = fade ? 0 : 1
+        let wasVisible = panel.isVisible
+        panel.setFrame(shown, display: wasVisible)
+        if !wasVisible {
+            // Start out of the window, past the slide edge; a hide still running is turned around instead.
+            setSlide(offset: WindowGeometry.slideOffset(height: shown.height, edge: settings.slideEdge), alpha: settings.fade ? 0 : 1)
         }
+        // Computed from the content, so it would show where the content has not arrived yet.
+        panel.hasShadow = false
         // Slide under the menu bar, then rise to the shared level once in place.
         panel.level = Self.slidingLevel
         layoutContent(size: shown.size, topInset: topInset(on: screen))
@@ -236,9 +244,12 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         panel.orderFrontRegardless()
         panel.makeKey()
         focusSelectedTerminal()
-        animate(to: shown, alpha: 1) { [weak self] in
+        slide(to: 0, alpha: 1) { [weak self] in
+            guard let self, isShown else { return }
+            panel.hasShadow = true
+            panel.invalidateShadow()
             // During an alert the level stays lowered; the alert's cleanup raises it.
-            guard let self, isShown, !suppressAutoHide else { return }
+            guard !suppressAutoHide else { return }
             panel.level = restingLevel
         }
     }
@@ -248,10 +259,10 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         isShown = false
         updatePresentation()
         leaveInputSource()
-        let screenFrame = (panel.screen ?? NSScreen.screens.first)?.frame ?? panel.frame
-        let hidden = WindowGeometry.hiddenFrame(shown: panel.frame, screen: screenFrame, edge: settings.slideEdge)
         panel.level = Self.slidingLevel
-        animate(to: hidden, alpha: settings.fade ? 0 : 1) { [weak self] in
+        panel.hasShadow = false
+        let hidden = WindowGeometry.slideOffset(height: panel.frame.height, edge: settings.slideEdge)
+        slide(to: hidden, alpha: settings.fade ? 0 : 1) { [weak self] in
             guard let self, !isShown else { return }
             // Hand the keyboard back only if the user was in the terminal, not in Preferences.
             // Checked before ordering out, which would pass the key to an open Preferences window.
@@ -268,15 +279,65 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         lastOtherApp?.activate()
     }
 
-    private func animate(to frame: NSRect, alpha: CGFloat, completion: (@MainActor @Sendable () -> Void)? = nil) {
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = settings.animationDuration
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            panel.animator().setFrame(frame, display: true)
-            panel.contentView?.animator().alphaValue = alpha
-        } completionHandler: {
-            MainActor.assumeIsolated { completion?() }
+    private static let slideKeyPath = "sublayerTransform.translation.y"
+    /// Counts slides, so the completion of one that a later slide replaced is dropped. Core Animation
+    /// delivers that completion later, possibly after the state it was meant for has come back.
+    private var slideGeneration = 0
+
+    /// Moves the content to `offset` (0 = in place) and `alpha`. Core Animation runs it outside the
+    /// main thread, at the display's refresh rate. It starts from where the content is on screen
+    /// now, so a show during a hide turns around without a jump.
+    private func slide(to offset: CGFloat, alpha: CGFloat, completion: (@MainActor @Sendable () -> Void)? = nil) {
+        guard let layer = slideHost.layer else {
+            completion?()
+            return
         }
+        // The on-screen position only while a slide runs. Otherwise the model, which show() may have
+        // just set: the presentation still holds the last frame drawn (a previous edge or height).
+        let running = layer.animation(forKey: "slide") != nil
+        let current = running ? (layer.presentation() ?? layer) : layer
+        let fromOffset = current.value(forKeyPath: Self.slideKeyPath) as? CGFloat ?? 0
+        let fromAlpha = current.opacity
+        setSlide(offset: offset, alpha: alpha)
+        let generation = slideGeneration
+        let duration = settings.animationDuration
+        guard duration > 0 else {
+            completion?()
+            return
+        }
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in
+            MainActor.assumeIsolated {
+                guard self?.slideGeneration == generation else { return }
+                completion?()
+            }
+        }
+        let move = CABasicAnimation(keyPath: Self.slideKeyPath)
+        move.fromValue = fromOffset
+        move.toValue = offset
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = fromAlpha
+        fade.toValue = Float(alpha)
+        for animation in [move, fade] {
+            animation.duration = duration
+            animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        }
+        layer.add(move, forKey: "slide")
+        layer.add(fade, forKey: "fade")
+        CATransaction.commit()
+    }
+
+    /// Puts the content at `offset` and `alpha` at once, ending any slide.
+    private func setSlide(offset: CGFloat, alpha: CGFloat) {
+        guard let layer = slideHost.layer else { return }
+        slideGeneration += 1
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.removeAnimation(forKey: "slide")
+        layer.removeAnimation(forKey: "fade")
+        layer.setValue(offset, forKeyPath: Self.slideKeyPath)
+        slideHost.alphaValue = alpha
+        CATransaction.commit()
     }
 
     /// Marks a panel that Quaterm raises above normal windows, so alerts lower it like Preferences.
@@ -350,7 +411,6 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
 
     /// Ghostty draws the translucent background; the window itself must be see-through for it to show.
     private func applyTranslucency() {
-        guard let content = panel.contentView else { return }
         // cgColor freezes the color for the current appearance, so resolve it under the view's own.
         content.effectiveAppearance.performAsCurrentDrawingAppearance {
             content.layer?.backgroundColor = settings.translucent ? .clear : NSColor.windowBackgroundColor.cgColor
@@ -390,11 +450,7 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
         updatePresentation()
         let frame = shownFrame(on: screen)
         layoutContent(size: frame.size, topInset: topInset(on: screen))
-        // Through the animator, so it replaces a slide still running.
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0
-            panel.animator().setFrame(frame, display: true)
-        }
+        panel.setFrame(frame, display: true)
         panel.level = restingLevel
     }
 
@@ -689,7 +745,6 @@ final class TerminalPanelController: NSObject, NSWindowDelegate {
     }
 
     private func layoutContent(size: NSSize, topInset: CGFloat = 0) {
-        guard let content = panel.contentView else { return }
         content.frame = NSRect(origin: .zero, size: size)
         let barHeight = Constants.tabBarHeight
         let terminalHeight = max(0, size.height - topInset - barHeight)
